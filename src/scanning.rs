@@ -42,23 +42,16 @@ impl NodeInterface {
 
     /// Using the `scan_id` of a registered scan, acquires unspent boxes which have been found by said scan
     pub fn scan_boxes(&self, scan_id: ScanId) -> Result<Vec<ErgoBox>> {
-        let endpoint = format!("/scan/unspentBoxes/{scan_id}");
-        let res = self.send_get_req(&endpoint);
-        let res_json = self.parse_response_to_json(res)?;
+        let endpoint = format!("/scan/unspentBoxes/{scan_id}?minConfirmations=0");
 
         let mut box_list = vec![];
-        for i in 0.. {
-            let box_json = &res_json[i]["box"];
-            if box_json.is_null() {
-                break;
-            } else {
-                let res_ergo_box = from_str(&box_json.to_string());
-                if let Ok(ergo_box) = res_ergo_box {
-                    box_list.push(ergo_box);
-                } else if let Err(e) = res_ergo_box {
-                    let mess = format!("Box Json: {box_json}\nError: {e:?}");
-                    return Err(NodeError::FailedParsingBox(mess));
-                }
+        for box_json in self.get_box_pages(&endpoint)? {
+            let res_ergo_box = from_str(&box_json.to_string());
+            if let Ok(ergo_box) = res_ergo_box {
+                box_list.push(ergo_box);
+            } else if let Err(e) = res_ergo_box {
+                let mess = format!("Box Json: {box_json}\nError: {e:?}");
+                return Err(NodeError::FailedParsingBox(mess));
             }
         }
         Ok(box_list)

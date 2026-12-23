@@ -3,6 +3,7 @@ use crate::JsonString;
 use json::JsonValue;
 use reqwest::blocking::{RequestBuilder, Response};
 use reqwest::header::{HeaderValue, CONTENT_TYPE};
+use std::collections::HashSet;
 
 impl NodeInterface {
     /// Builds a `HeaderValue` to use for requests with the api key specified
@@ -54,6 +55,32 @@ impl NodeInterface {
         })?;
         let json = json::parse(&text).map_err(|_| NodeError::FailedParsingNodeResponse(text))?;
         Ok(json)
+    }
+
+    /// Acquires all boxes from a wallet or scan endpoint, which returns at most
+    /// `limit` boxes per request
+    pub(crate) fn get_box_pages(&self, endpoint: &str) -> Result<Vec<JsonValue>> {
+        const LIMIT: usize = 500;
+        let mut box_ids = HashSet::new();
+        let mut boxes = vec![];
+        for page in 0.. {
+            let offset = page * LIMIT;
+            let res = self.send_get_req(&format!("{endpoint}&offset={offset}&limit={LIMIT}"));
+            let res_json = self.parse_response_to_json(res)?;
+
+            let known_boxes = box_ids.len();
+            for wallet_box in res_json.members() {
+                let box_json = &wallet_box["box"];
+                if box_ids.insert(box_json["boxId"].to_string()) {
+                    boxes.push(box_json.clone());
+                }
+            }
+            // Old nodes ignore `offset` and return the same boxes again
+            if res_json.len() < LIMIT || box_ids.len() == known_boxes {
+                break;
+            }
+        }
+        Ok(boxes)
     }
 
     /// General function for submitting a Json String body to an endpoint

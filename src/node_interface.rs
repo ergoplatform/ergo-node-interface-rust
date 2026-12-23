@@ -278,7 +278,14 @@ impl NodeInterface {
     pub fn get_state_context(&self) -> Result<ErgoStateContext> {
         let mut vec_headers = self.get_last_block_headers(10)?;
         vec_headers.reverse();
-        let ten_headers: [Header; 10] = vec_headers.try_into().unwrap();
+        // A node which has just started has fewer than 10 headers
+        let ten_headers: [Header; 10] =
+            vec_headers.try_into().map_err(|headers: Vec<Header>| {
+                NodeError::FailedParsingNodeResponse(format!(
+                    "expected 10 block headers, got {}",
+                    headers.len()
+                ))
+            })?;
         let headers = Headers::from(ten_headers);
         let pre_header = PreHeader::from(headers.first().unwrap().clone());
         let state_context = ErgoStateContext::new(pre_header, headers);

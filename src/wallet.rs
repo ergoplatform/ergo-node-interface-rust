@@ -11,19 +11,15 @@ impl NodeInterface {
     /// Get all addresses from the node wallet
     pub fn wallet_addresses(&self) -> Result<Vec<P2PKAddressString>> {
         let endpoint = "/wallet/addresses";
-        let res = self.send_get_req(endpoint)?;
+        let res = self.send_get_req(endpoint);
+        let res_json = self.parse_response_to_json(res)?;
 
-        let mut addresses: Vec<String> = vec![];
-        for segment in res
-            .text()
-            .expect("Failed to get addresses from wallet.")
-            .split('\"')
-        {
-            let seg = segment.trim();
-            if is_mainnet_address(seg) || is_testnet_address(seg) {
-                addresses.push(seg.to_string());
-            }
-        }
+        let addresses: Vec<String> = res_json
+            .members()
+            .filter_map(|address| address.as_str())
+            .filter(|address| is_mainnet_address(address) || is_testnet_address(address))
+            .map(str::to_string)
+            .collect();
         if addresses.is_empty() {
             return Err(NodeError::NoAddressesInWallet);
         }

@@ -309,15 +309,16 @@ impl NodeInterface {
     pub fn indexer_status(&self) -> Result<IndexerStatus> {
         let endpoint = "/blockchain/indexedHeight";
         let res = self.send_get_req(endpoint);
-        let res_json = self.parse_response_to_json(res)?;
-
-        let error = res_json["error"].clone();
-        if !error.is_null() {
-            return Ok(IndexerStatus {
-                is_active: false,
-                is_sync: false,
-            });
-        }
+        let res_json = match self.parse_response_to_json(res) {
+            // The node answers with an error if its indexer is not enabled
+            Err(NodeError::BadRequest(_)) => {
+                return Ok(IndexerStatus {
+                    is_active: false,
+                    is_sync: false,
+                });
+            }
+            res_json => res_json?,
+        };
 
         let full_height = res_json["fullHeight"]
             .as_u64()

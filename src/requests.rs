@@ -45,14 +45,25 @@ impl NodeInterface {
             .map_err(|_| NodeError::NodeUnreachable)
     }
 
-    /// Parses response from node into JSON
+    /// Parses response from node into JSON. If the node answered with an HTTP
+    /// error status, its error message is returned as `NodeError::BadRequest`.
     pub fn parse_response_to_json(&self, resp: Result<Response>) -> Result<JsonValue> {
-        let text = resp?.text().map_err(|_| {
+        let resp = resp?;
+        let is_success = resp.status().is_success();
+        let text = resp.text().map_err(|_| {
             NodeError::FailedParsingNodeResponse(
                 "Node Response Not Parseable into Text.".to_string(),
             )
         })?;
         let json = json::parse(&text).map_err(|_| NodeError::FailedParsingNodeResponse(text))?;
+        if !is_success {
+            // `detail` can be null, e.g. for a box which does not exist
+            let message = match json["detail"].as_str() {
+                Some(detail) => detail.to_string(),
+                None => json.to_string(),
+            };
+            return Err(NodeError::BadRequest(message));
+        }
         Ok(json)
     }
 

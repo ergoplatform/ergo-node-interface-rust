@@ -67,7 +67,7 @@ impl NodeInterface {
     /// Using the `scan_id` of a registered scan, manually adds a box to said
     /// scan.
     pub fn add_box_to_scan(&self, scan_id: ScanId, box_id: &String) -> Result<String> {
-        let ergo_box = serde_json::to_string(&self.box_from_id(box_id)?)
+        let ergo_box = serde_json::to_value(self.box_from_id(box_id)?)
             .map_err(|_| NodeError::FailedParsingBox(box_id.clone()))?;
         let scan_id_int: u64 = scan_id.into();
         let endpoint = "/scan/addBox";

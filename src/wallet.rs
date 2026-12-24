@@ -33,16 +33,10 @@ impl NodeInterface {
     /// Acquires unspent boxes from the node wallet
     pub fn unspent_boxes(&self) -> Result<Vec<ErgoBox>> {
         let endpoint = "/wallet/boxes/unspent?minConfirmations=0&minInclusionHeight=0";
-        let res = self.send_get_req(endpoint);
-        let res_json = self.parse_response_to_json(res)?;
-
         let mut box_list = vec![];
 
-        for i in 0.. {
-            let box_json = &res_json[i]["box"];
-            if box_json.is_null() {
-                break;
-            } else if let Ok(ergo_box) = from_str(&box_json.to_string()) {
+        for box_json in self.get_box_pages(endpoint)? {
+            if let Ok(ergo_box) = from_str(&box_json.to_string()) {
                 box_list.push(ergo_box);
             }
         }

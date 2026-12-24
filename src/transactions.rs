@@ -147,7 +147,7 @@ impl NodeInterface {
     /// wait_time - minutes to wait for the transaction to be included in the blockchain
     pub fn get_recommended_fee(&self, bytes: u64, wait_time: u64) -> Result<u64> {
         let endpoint = format!(
-            "/transactions/getFee?bytes={}&waitTime={}",
+            "/transactions/getFee?txSize={}&waitTime={}",
             bytes, wait_time
         );
         let res = self.send_get_req(&endpoint);
